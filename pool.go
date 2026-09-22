@@ -73,6 +73,7 @@ func (jp *JobPool) GetJob() (s *SQLJob, err error) {
 		if s.connection == nil {
 			err := s.Connect(jp.options.Creds)
 			if err != nil {
+				jp.AddJob(s)
 				return nil, err
 			}
 		}
@@ -100,6 +101,10 @@ func (jp *JobPool) newPoolJob() (*SQLJob, error) {
 
 // Add a job back to the pool
 func (jp *JobPool) AddJob(s *SQLJob) error {
+	if s.Status == JOBSTATUS_ERROR {
+		s.connection = nil
+	}
+
 	if jp.jobPool == nil {
 		return fmt.Errorf("pool does not exist")
 	}
