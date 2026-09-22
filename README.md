@@ -1,6 +1,10 @@
 # Mapepire Golang Client SDK
 `mapepire-go` is a golang client implementation for [Mapepire](https://github.com/Mapepire-IBMi) that provides a simple interface for connecting to an IBM i server and running SQL queries. The client is designed to work with the [Mapepire Server Component](https://github.com/Mapepire-IBMi/mapepire-server).
 
+# About this fork
+
+This fork currently includes all pull requests from the [official repository](https://github.com/Mapepire-IBMi/mapepire-go) and is maintained until the official repository is actively maintained.
+
 ## Setup
 ### Install with go get
 ```bash
@@ -33,7 +37,8 @@ func main() {
 
 	// Establish connection
 	job := mapepire.NewSQLJob("ID")
-	job.Connect(creds)
+	_ = job.Connect(creds)
+	defer job.Close()
 
 	// Initialize and execute query
 	query, _ := job.Query("SELECT * FROM employee")
@@ -45,7 +50,7 @@ func main() {
 	log.Println(result.Data)
 }
 ```
-The result is a JSON object that contains the metadata and data from the query, which will be stored in the `ServerResponse` object. Here are the different fields returned:
+The result is returned as a `ServerResponse` object. The most relevant fields are:
 * `id` field contains the query ID
 * `hasResults` field indicates whether the query returned any results
 * `success` field indicates whether the query was successful
@@ -59,11 +64,11 @@ The result is a JSON object that contains the metadata and data from the query, 
 In the `QueryOptions` object are some additional options for the query execution:
 ```go
 options := mapepire.QueryOptions{
-		Rows:        5,
-		Parameters:  [][]any{},
-		TerseResult: false,
-		IsCLcommand: false,
-	}
+	Rows:        5,
+	Parameters:  [][]any{},
+	TerseResult: false,
+	IsCLcommand: false,
+}
 query, _ := job.QueryWithOptions("SELECT * FROM employee", options)
 ```
 
@@ -127,15 +132,18 @@ To streamline the creation and reuse of `SQLJob` objects, your application shoul
 A pool can be initialized with a given starting size and maximum size. Once initialized, the pool provides APIs to access a free job or to send a query directly to a free job.
 ```go
 // Create a pool with a max size of 5, starting size of 3 and maximum wait time of 1 second
-options := mapepire.PoolOptions{Creds: creds, MaxSize: 5, StartingSize: 3, MaxWaitTime: 1}
+options := mapepire.PoolOptions{
+	Creds:        creds,
+	MaxSize:      5,
+	StartingSize: 3,
+	MaxWaitTime:  time.Second,
+}
 pool, _ := mapepire.NewPool(options)
+defer pool.Close()
 
 // Initialize and execute query
-resultChan, _ := pool.ExecuteSQL("SELECT * FROM employee")
-result := <-resultChan
-
-// Close pool and jobs
-pool.Close()
+result, _ := pool.ExecuteSQL("SELECT * FROM employee")
+log.Println(result.Data)
 ```
 ### JDBC Options
 When specifying the credentials in the `DaemonServer` object, JDBC options can be defined in the `Properties` field. For a full list of all options, check out the documentation [here](https://www.ibm.com/docs/en/i/7.4?topic=jdbc-toolbox-java-properties).
